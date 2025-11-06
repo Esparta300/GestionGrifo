@@ -1,0 +1,885 @@
+/* ========================================
+   VARIABLES Y RESET - MEJORADO CON ESTILO LOGIN
+   ======================================== */
+:root {
+    --primary-color: #ff7b00;
+    --primary-hover: #ff9b2f;
+    --secondary-color: #e74c3c;
+    --success-color: #27ae60;
+    --warning-color: #f39c12;
+    --dark-overlay: rgba(0, 0, 0, 0.30);
+    --card-overlay: rgba(0, 0, 0, 0.65);
+    --light-overlay: rgba(255, 255, 255, 0.05);
+    --shadow-lg: 0 0 15px rgba(0, 0, 0, 0.6);
+    --shadow-md: 0 5px 20px rgba(0, 0, 0, 0.4);
+    --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+/* ========================================
+   TIPOGRAFÍA MEJORADA
+   ======================================== */
+body {
+    font-family: "Segoe UI", "SF Pro Display", -apple-system, BlinkMacSystemFont, sans-serif;
+    color: #fff;
+    line-height: 1.6;
+    overflow-x: hidden;
+    min-height: 100vh;
+    position: relative;
+    font-weight: 400;
+    letter-spacing: 0.02em;
+}
+
+/* Mejora de legibilidad */
+h1, h2, h3, h4, h5, h6 {
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    line-height: 1.2;
+}
+
+p {
+    font-weight: 400;
+    letter-spacing: 0.01em;
+}
+
+/* ========================================
+   FONDO ROTATIVO CON KEYFRAMES - 4 IMÁGENES CADA 5 SEGUNDOS
+   ======================================== */
+body::before {
+    content: '';
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: url('../img/01.jpg') no-repeat center center/cover;
+    z-index: -3;
+    animation: rotateBackground 32s infinite ease-in-out;
+}
+
+@keyframes rotateBackground {
+    0%, 24.9% {
+        background-image: url('../img/01.jpg');
+        opacity: 1;
+    }
+    25%, 49.9% {
+        background-image: url('../img/02.jpg');
+        opacity: 1;
+    }
+    50%, 74.9% {
+        background-image: url('../img/03.jpg');
+        opacity: 1;
+    }
+    75%, 100% {
+        background-image: url('../img/04.jpg');
+        opacity: 1;
+    }
+}
+
+/* Capa oscura de fondo - 30% transparencia como el login */
+body::after {
+    content: '';
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background-color: var(--dark-overlay);
+    z-index: -2;
+}
+
+/* ========================================
+   HEADER MEJORADO CON COLOR NARANJA DEL LOGIN
+   ======================================== */
+.header {
+    background: var(--card-overlay);
+    backdrop-filter: blur(15px);
+    box-shadow: var(--shadow-md);
+    position: sticky;
+    top: 0;
+    z-index: 1000;
+    border-bottom: 2px solid var(--primary-color);
+    transition: var(--transition);
+}
+
+.header-content {
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 1rem 2rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 1rem;
+}
+
+.logo h2 {
+    color: #fff;
+    font-size: 1.8rem;
+    font-weight: 800;
+    text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
+    letter-spacing: 0.05em;
+    font-family: "Segoe UI", "SF Pro Display", sans-serif;
+}
+
+/* Navegación principal */
+.nav {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    flex-wrap: wrap;
+    transition: var(--transition);
+}
+
+.nav-link {
+    color: #fff;
+    text-decoration: none;
+    padding: 0.7rem 1.3rem;
+    border-radius: 8px;
+    transition: var(--transition);
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    background: var(--light-overlay);
+    backdrop-filter: blur(10px);
+    font-size: 0.95rem;
+    letter-spacing: 0.03em;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.nav-link:hover {
+    background: rgba(255, 123, 0, 0.2);
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(255, 123, 0, 0.3);
+    border-color: var(--primary-color);
+}
+
+.user-info {
+    color: #fff;
+    padding: 0.7rem 1.3rem;
+    background: var(--light-overlay);
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    font-weight: 500;
+}
+
+.logout {
+    color: #fff;
+    text-decoration: none;
+    font-weight: 600;
+    transition: var(--transition);
+    background: rgba(255, 123, 0, 0.3);
+    padding: 0.4rem 0.9rem;
+    border-radius: 6px;
+    font-size: 0.9rem;
+}
+
+.logout:hover {
+    background: var(--primary-color);
+    color: #fff;
+    transform: scale(1.05);
+}
+
+/* Botón menú móvil */
+.mobile-menu-btn {
+    display: none;
+    background: var(--light-overlay);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    color: #fff;
+    font-size: 1.4rem;
+    cursor: pointer;
+    padding: 0.8rem;
+    border-radius: 8px;
+    transition: var(--transition);
+    backdrop-filter: blur(10px);
+}
+
+.mobile-menu-btn:hover {
+    background: rgba(255, 123, 0, 0.2);
+    border-color: var(--primary-color);
+    transform: scale(1.05);
+}
+
+/* ========================================
+   DASHBOARD CONTAINER
+   ======================================== */
+.dashboard-body {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+}
+
+.dashboard-container {
+    flex: 1;
+    max-width: 1200px;
+    margin: 2rem auto;
+    padding: 0 2rem;
+    width: 100%;
+}
+
+/* ========================================
+   WELCOME SECTION - ESTILO LOGIN MEJORADO
+   ======================================== */
+.welcome-section {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 70vh;
+    padding: 2rem 0;
+}
+
+.welcome-card {
+    background: var(--card-overlay);
+    backdrop-filter: blur(20px);
+    border-radius: 15px;
+    padding: 3.5rem;
+    box-shadow: var(--shadow-lg);
+    text-align: center;
+    max-width: 750px;
+    width: 100%;
+    animation: fadeInUp 0.8s ease-out;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    position: relative;
+    overflow: hidden;
+}
+
+.welcome-card::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 4px;
+    background: linear-gradient(90deg, var(--primary-color), var(--primary-hover));
+}
+
+@keyframes fadeInUp {
+    from {
+        opacity: 0;
+        transform: translateY(40px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.welcome-card h1 {
+    color: #fff;
+    font-size: 2.8rem;
+    margin-bottom: 1.5rem;
+    text-shadow: 2px 2px 8px rgba(0, 0, 0, 0.7);
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    line-height: 1.1;
+}
+
+.welcome-message {
+    color: rgba(255, 255, 255, 0.9);
+    font-size: 1.3rem;
+    margin-bottom: 2.5rem;
+    text-shadow: 1px 1px 3px rgba(0, 0, 0, 0.5);
+    font-weight: 400;
+    letter-spacing: 0.02em;
+    line-height: 1.5;
+}
+
+.status-info {
+    margin: 2.5rem 0;
+}
+
+.status-message {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.8rem;
+    padding: 1.2rem 2.5rem;
+    border-radius: 12px;
+    font-weight: 600;
+    font-size: 1.2rem;
+    backdrop-filter: blur(10px);
+    border: 2px solid;
+    letter-spacing: 0.03em;
+}
+
+.status-message.active {
+    background: rgba(39, 174, 96, 0.2);
+    color: #fff;
+    border-color: rgba(39, 174, 96, 0.5);
+}
+
+.status-message.inactive {
+    background: rgba(255, 123, 0, 0.2);
+    color: #fff;
+    border-color: var(--primary-color);
+}
+
+.main-action {
+    margin: 3rem 0;
+}
+
+.btn-large {
+    font-size: 1.3rem;
+    padding: 1.3rem 3.5rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 1rem;
+    backdrop-filter: blur(10px);
+    border-radius: 10px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    transition: var(--transition);
+}
+
+.quick-info {
+    display: flex;
+    justify-content: center;
+    gap: 3rem;
+    margin-top: 2.5rem;
+    padding-top: 2.5rem;
+    border-top: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.info-item {
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+    font-size: 1.1rem;
+    color: rgba(255, 255, 255, 0.9);
+    font-weight: 500;
+}
+
+.info-item i {
+    color: var(--primary-color);
+    font-size: 1.6rem;
+}
+
+/* ========================================
+   FORMULARIOS - ESTILO LOGIN MEJORADO
+   ======================================== */
+.container {
+    max-width: 900px;
+    margin: 2rem auto;
+    padding: 0 2rem;
+}
+
+.form-header,
+.page-header {
+    background: var(--card-overlay);
+    backdrop-filter: blur(20px);
+    padding: 2.5rem;
+    border-radius: 15px 15px 0 0;
+    text-align: center;
+    box-shadow: var(--shadow-md);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-bottom: none;
+    position: relative;
+    overflow: hidden;
+}
+
+.form-header::before,
+.page-header::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 4px;
+    background: linear-gradient(90deg, var(--primary-color), var(--primary-hover));
+}
+
+.form-header h2,
+.page-header h2 {
+    color: #fff;
+    font-size: 2.2rem;
+    margin-bottom: 0.8rem;
+    text-shadow: 2px 2px 6px rgba(0, 0, 0, 0.7);
+    font-weight: 800;
+    letter-spacing: 0.04em;
+}
+
+.form-header p,
+.page-header p {
+    color: rgba(255, 255, 255, 0.9);
+    font-size: 1.2rem;
+    text-shadow: 1px 1px 3px rgba(0, 0, 0, 0.5);
+    font-weight: 400;
+    letter-spacing: 0.02em;
+}
+
+.turno-form {
+    background: var(--card-overlay);
+    backdrop-filter: blur(20px);
+    padding: 2.5rem;
+    border-radius: 0 0 15px 15px;
+    box-shadow: var(--shadow-md);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-top: none;
+}
+
+.form-section {
+    margin-bottom: 2.5rem;
+    padding: 2rem;
+    background: var(--light-overlay);
+    border-radius: 12px;
+    border-left: 4px solid var(--primary-color);
+    backdrop-filter: blur(15px);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.form-section h3 {
+    color: #fff;
+    margin-bottom: 1.5rem;
+    font-size: 1.5rem;
+    text-shadow: 1px 1px 3px rgba(0, 0, 0, 0.5);
+    font-weight: 700;
+    letter-spacing: 0.03em;
+}
+
+.form-group {
+    margin-bottom: 1.8rem;
+}
+
+.form-group label {
+    display: block;
+    margin-bottom: 0.8rem;
+    color: #fff;
+    font-weight: 600;
+    text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.5);
+    font-size: 1rem;
+    letter-spacing: 0.02em;
+}
+
+.form-group input,
+.form-group select,
+.form-group textarea {
+    width: 100%;
+    padding: 1rem;
+    background: rgba(255, 255, 255, 0.95);
+    border: 2px solid rgba(255, 255, 255, 0.2);
+    border-radius: 8px;
+    font-size: 1rem;
+    transition: var(--transition);
+    color: #333;
+    font-family: "Segoe UI", sans-serif;
+    font-weight: 500;
+}
+
+.form-group input:focus,
+.form-group select:focus,
+.form-group textarea:focus {
+    outline: none;
+    border-color: var(--primary-color);
+    box-shadow: 0 0 0 3px rgba(255, 123, 0, 0.3);
+    background: rgba(255, 255, 255, 1);
+    transform: translateY(-2px);
+}
+
+.lectura-group {
+    background: rgba(255, 255, 255, 0.08);
+    padding: 1.5rem;
+    border-radius: 10px;
+    margin-bottom: 1.5rem;
+    border: 2px solid rgba(255, 255, 255, 0.15);
+    transition: var(--transition);
+    backdrop-filter: blur(15px);
+}
+
+.lectura-group:hover {
+    border-color: var(--primary-color);
+    box-shadow: 0 4px 15px rgba(255, 123, 0, 0.2);
+    transform: translateY(-2px);
+}
+
+.lectura-group label {
+    display: block;
+    font-weight: 700;
+    color: #fff;
+    margin-bottom: 1rem;
+    font-size: 1.1rem;
+    letter-spacing: 0.03em;
+}
+
+.lectura-info {
+    margin: 1rem 0;
+}
+
+.lectura-label {
+    background: rgba(255, 123, 0, 0.3);
+    padding: 0.7rem 1.2rem;
+    border-radius: 8px;
+    color: #fff;
+    font-weight: 700;
+    display: inline-block;
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(255, 123, 0, 0.5);
+    font-size: 1rem;
+    letter-spacing: 0.02em;
+}
+
+/* ========================================
+   BOTONES - ESTILO LOGIN MEJORADO
+   ======================================== */
+.btn-primary,
+.btn-secondary,
+.btn-cancel {
+    padding: 1rem 2.2rem;
+    border: none;
+    border-radius: 10px;
+    font-size: 1.1rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: var(--transition);
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.8rem;
+    box-shadow: var(--shadow-md);
+    backdrop-filter: blur(10px);
+    letter-spacing: 0.03em;
+    font-family: "Segoe UI", sans-serif;
+}
+
+.btn-primary {
+    background: var(--primary-color);
+    color: #fff;
+    border: 2px solid var(--primary-color);
+}
+
+.btn-primary:hover {
+    background: var(--primary-hover);
+    border-color: var(--primary-hover);
+    transform: translateY(-3px);
+    box-shadow: 0 8px 25px rgba(255, 123, 0, 0.4);
+}
+
+.btn-secondary {
+    background: rgba(255, 123, 0, 0.2);
+    color: #fff;
+    border: 2px solid var(--primary-color);
+}
+
+.btn-secondary:hover {
+    background: var(--primary-color);
+    transform: translateY(-3px);
+    box-shadow: 0 8px 25px rgba(255, 123, 0, 0.4);
+}
+
+.btn-cancel {
+    background: rgba(149, 165, 166, 0.3);
+    color: #fff;
+    border: 2px solid rgba(149, 165, 166, 0.5);
+}
+
+.btn-cancel:hover {
+    background: rgba(127, 140, 141, 0.4);
+    transform: translateY(-3px);
+}
+
+.form-actions {
+    display: flex;
+    gap: 1.2rem;
+    justify-content: center;
+    margin-top: 2.5rem;
+    flex-wrap: wrap;
+}
+
+/* ========================================
+   COMPONENTES RESTANTES (mantienen el mismo estilo mejorado)
+   ======================================== */
+.alert {
+    padding: 1.3rem 1.8rem;
+    border-radius: 10px;
+    margin: 1.8rem 0;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    font-weight: 600;
+    backdrop-filter: blur(15px);
+    border: 2px solid;
+    letter-spacing: 0.02em;
+}
+
+.alert i {
+    font-size: 1.6rem;
+}
+
+.alert.error {
+    background: rgba(231, 76, 60, 0.2);
+    color: #fff;
+    border-color: rgba(231, 76, 60, 0.5);
+}
+
+.alert.info {
+    background: rgba(52, 152, 219, 0.2);
+    color: #fff;
+    border-color: rgba(52, 152, 219, 0.5);
+}
+
+.table-container {
+    background: var(--card-overlay);
+    backdrop-filter: blur(20px);
+    border-radius: 15px;
+    padding: 2.5rem;
+    box-shadow: var(--shadow-md);
+    overflow-x: auto;
+    margin: 2.5rem 0;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.historial-table {
+    width: 100%;
+    border-collapse: collapse;
+    color: #fff;
+    font-weight: 500;
+}
+
+.historial-table thead {
+    background: rgba(255, 123, 0, 0.3);
+    backdrop-filter: blur(10px);
+}
+
+.historial-table th {
+    font-weight: 700;
+    text-transform: uppercase;
+    font-size: 0.9rem;
+    letter-spacing: 0.05em;
+    color: #fff;
+    padding: 1.2rem;
+}
+
+.historial-table td {
+    padding: 1.2rem;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.historial-table tbody tr {
+    transition: var(--transition);
+}
+
+.historial-table tbody tr:hover {
+    background: rgba(255, 255, 255, 0.08);
+}
+
+.resumen-section {
+    background: var(--card-overlay);
+    backdrop-filter: blur(20px);
+    padding: 2.5rem;
+    border-radius: 15px;
+    box-shadow: var(--shadow-md);
+    margin: 2.5rem 0;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.resumen-section h3 {
+    color: #fff;
+    margin-bottom: 2rem;
+    text-align: center;
+    font-size: 1.9rem;
+    text-shadow: 2px 2px 6px rgba(0, 0, 0, 0.7);
+    font-weight: 800;
+    letter-spacing: 0.04em;
+}
+
+.resumen-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: 1.8rem;
+}
+
+.resumen-item {
+    background: linear-gradient(135deg, var(--primary-color), var(--primary-hover));
+    padding: 2rem;
+    border-radius: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 0.8rem;
+    box-shadow: 0 6px 20px rgba(255, 123, 0, 0.3);
+    transition: var(--transition);
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.resumen-item:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 10px 30px rgba(255, 123, 0, 0.4);
+}
+
+.resumen-label {
+    color: rgba(255, 255, 255, 0.9);
+    font-size: 1rem;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+}
+
+.resumen-value {
+    color: #fff;
+    font-size: 2rem;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+}
+
+/* ========================================
+   COMPONENTES MÓVILES Y RESPONSIVE
+   ======================================== */
+.mobile-menu-overlay {
+    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.7);
+    z-index: 999;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+    backdrop-filter: blur(5px);
+}
+
+.mobile-menu-overlay.active {
+    display: block;
+    opacity: 1;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+    .header-content {
+        padding: 1rem;
+    }
+    
+    .mobile-menu-btn {
+        display: block;
+    }
+    
+    .nav {
+        position: fixed;
+        top: 0;
+        right: -300px;
+        width: 280px;
+        height: 100vh;
+        background: var(--card-overlay);
+        backdrop-filter: blur(25px);
+        flex-direction: column;
+        padding: 2.5rem 1.8rem;
+        gap: 1.2rem;
+        z-index: 1000;
+        transition: right 0.3s ease;
+        box-shadow: -5px 0 20px rgba(0, 0, 0, 0.5);
+        overflow-y: auto;
+        border-left: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    
+    .nav.nav-active {
+        right: 0;
+    }
+    
+    .nav-link {
+        width: 100%;
+        justify-content: flex-start;
+        padding: 1.2rem;
+        border-radius: 10px;
+        background: var(--light-overlay);
+        font-size: 1rem;
+    }
+    
+    .user-info {
+        display: none;
+    }
+    
+    .user-info-mobile {
+        display: flex;
+        flex-direction: column;
+        gap: 1.2rem;
+        margin-top: 1.5rem;
+        padding-top: 1.5rem;
+        border-top: 1px solid rgba(255, 255, 255, 0.2);
+        color: #fff;
+        font-weight: 500;
+    }
+    
+    .welcome-card {
+        padding: 2.5rem 1.8rem;
+    }
+    
+    .welcome-card h1 {
+        font-size: 2.2rem;
+    }
+    
+    .welcome-message {
+        font-size: 1.1rem;
+    }
+    
+    .quick-info {
+        flex-direction: column;
+        gap: 1.2rem;
+    }
+    
+    .form-actions {
+        flex-direction: column;
+    }
+    
+    .btn-primary,
+    .btn-secondary,
+    .btn-cancel {
+        width: 100%;
+        justify-content: center;
+    }
+}
+
+/* ========================================
+   ANIMACIONES MEJORADAS
+   ======================================== */
+@keyframes pulse {
+    0%, 100% {
+        transform: scale(1);
+    }
+    50% {
+        transform: scale(1.05);
+    }
+}
+
+.btn-primary:active,
+.btn-secondary:active {
+    animation: pulse 0.3s ease-in-out;
+}
+
+.fa-spinner {
+    animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+    from {
+        transform: rotate(0deg);
+    }
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+/* Clases para errores de formulario */
+.field-error {
+    border-color: var(--secondary-color) !important;
+    box-shadow: 0 0 0 3px rgba(231, 76, 60, 0.3) !important;
+}
+
+.field-error-message {
+    color: var(--secondary-color);
+    font-size: 0.9rem;
+    margin-top: 0.6rem;
+    font-weight: 600;
+    text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.5);
+    letter-spacing: 0.02em;
+}
+
+.form-global-error {
+    margin-bottom: 1.8rem;
+}
