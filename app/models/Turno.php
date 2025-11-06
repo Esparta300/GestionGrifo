@@ -8,12 +8,17 @@ class Turno {
         error_log("🔧 MODELO TURNO: Instancia creada");
     }
     
-    // Diagnosticador: Abrir turno
+    // CORREGIDO: Abrir turno con nueva estructura
     public function abrirTurno($datos_turno) {
         try {
             $this->conn->beginTransaction();
             
-            // 1. Crear el turno
+            // 1. Verificar si ya tiene turno abierto hoy
+            if ($this->tieneTurnoAbierto($datos_turno['id_usuario'])) {
+                throw new Exception("Ya tienes un turno abierto hoy");
+            }
+            
+            // 2. Crear el turno
             $query_turno = "INSERT INTO turnos 
                            (id_usuario, turno, fecha, estado, observaciones) 
                            VALUES (:id_usuario, :turno, :fecha, 'abierto', :observaciones)";
@@ -30,7 +35,7 @@ class Turno {
             
             $id_turno = $this->conn->lastInsertId();
             
-            // 2. Registrar lecturas de apertura
+            // 3. Registrar lecturas de apertura
             foreach ($datos_turno['lecturas'] as $lectura) {
                 // Obtener id_maquina_combustible
                 $id_maquina_combustible = $this->obtenerMaquinaCombustible(
@@ -43,7 +48,7 @@ class Turno {
                     throw new Exception("No se encontró la combinación máquina-cara-combustible");
                 }
                 
-                // Insertar lectura galones
+                // Insertar lectura galones apertura
                 $query_galones = "INSERT INTO lecturas_apertura_galones 
                                  (id_turno, id_maquina_combustible, lectura_galones, id_usuario_registro)
                                  VALUES (:id_turno, :id_maquina_combustible, :lectura_galones, :id_usuario)";
@@ -55,10 +60,10 @@ class Turno {
                 $stmt_galones->bindParam(":id_usuario", $datos_turno['id_usuario']);
                 
                 if (!$stmt_galones->execute()) {
-                    throw new Exception("Error al registrar lectura de galones");
+                    throw new Exception("Error al registrar lectura de galones apertura");
                 }
                 
-                // Insertar lectura soles
+                // Insertar lectura soles apertura
                 $query_soles = "INSERT INTO lecturas_apertura_soles 
                                (id_turno, id_maquina_combustible, lectura_soles, id_usuario_registro)
                                VALUES (:id_turno, :id_maquina_combustible, :lectura_soles, :id_usuario)";
@@ -70,7 +75,7 @@ class Turno {
                 $stmt_soles->bindParam(":id_usuario", $datos_turno['id_usuario']);
                 
                 if (!$stmt_soles->execute()) {
-                    throw new Exception("Error al registrar lectura de soles");
+                    throw new Exception("Error al registrar lectura de soles apertura");
                 }
             }
             
@@ -85,7 +90,7 @@ class Turno {
         }
     }
     
-    // Diagnosticador: Cerrar turno
+    // CORREGIDO: Cerrar turno con nueva estructura
     public function cerrarTurno($datos_cierre) {
         try {
             $this->conn->beginTransaction();
@@ -112,7 +117,7 @@ class Turno {
                 $stmt_galones->bindParam(":id_usuario", $datos_cierre['id_usuario']);
                 
                 if (!$stmt_galones->execute()) {
-                    throw new Exception("Error al registrar lectura final de galones");
+                    throw new Exception("Error al registrar lectura de cierre de galones");
                 }
                 
                 // Insertar lectura soles cierre
@@ -127,7 +132,7 @@ class Turno {
                 $stmt_soles->bindParam(":id_usuario", $datos_cierre['id_usuario']);
                 
                 if (!$stmt_soles->execute()) {
-                    throw new Exception("Error al registrar lectura final de soles");
+                    throw new Exception("Error al registrar lectura de cierre de soles");
                 }
             }
             
@@ -143,7 +148,7 @@ class Turno {
             $stmt_caja->bindParam(":id_usuario", $datos_cierre['id_usuario']);
             
             if (!$stmt_caja->execute()) {
-                throw new Exception("Error al registrar caja");
+                throw new Exception("Error al registrar caja del turno");
             }
             
             // 4. Actualizar estado del turno
@@ -154,11 +159,14 @@ class Turno {
             $stmt_update->bindParam(":id_turno", $id_turno);
             
             if (!$stmt_update->execute()) {
-                throw new Exception("Error al cerrar el turno");
+                throw new Exception("Error al actualizar estado del turno");
             }
             
-            // 5. Ejecutar procedimiento de cálculos
+            // 5. Ejecutar procedimiento de cálculos automáticos
             $this->ejecutarCalculosTurno($id_turno, $datos_cierre['id_usuario']);
+            
+            // 6. Generar reporte del turno
+            $this->generarReporteTurno($id_turno, $datos_cierre);
             
             $this->conn->commit();
             error_log("✅ TURNO CERRADO: ID " . $id_turno . " - Usuario ID " . $datos_cierre['id_usuario']);
@@ -171,7 +179,7 @@ class Turno {
         }
     }
     
-    // Diagnosticador: Verificar turno abierto
+    // CORREGIDO: Verificar turno abierto
     public function tieneTurnoAbierto($id_usuario) {
         try {
             $query = "SELECT COUNT(*) as count 
@@ -197,7 +205,7 @@ class Turno {
         }
     }
     
-    // Diagnosticador: Obtener turno abierto
+    // CORREGIDO: Obtener turno abierto
     public function obtenerTurnoAbierto($id_usuario) {
         try {
             $query = "SELECT * FROM turnos 
@@ -218,7 +226,49 @@ class Turno {
         }
     }
     
-    // Diagnosticador: Obtener id_maquina_combustible
+    // CORREGIDO: Obtener lecturas para cierre
+    public function obtenerLecturasParaCierre($id_usuario) {
+        try {
+            $query = "
+                SELECT 
+                    lag.id_lectura_galones_apertura,
+                    lag.id_maquina_combustible,
+                    lag.lectura_galones as lectura_galones_apertura,
+                    las.lectura_soles as lectura_soles_apertura,
+                    mc.id_maquina_combustible,
+                    m.nombre_maquina,
+                    mc.cara,
+                    c.nombre as combustible_nombre,
+                    c.tipo_medida
+                FROM lecturas_apertura_galones lag
+                JOIN lecturas_apertura_soles las ON lag.id_turno = las.id_turno 
+                    AND lag.id_maquina_combustible = las.id_maquina_combustible
+                JOIN maquina_combustibles mc ON lag.id_maquina_combustible = mc.id_maquina_combustible
+                JOIN maquinas m ON mc.id_maquina = m.id_maquina
+                JOIN combustibles c ON mc.id_combustible = c.id_combustible
+                JOIN turnos t ON lag.id_turno = t.id_turno
+                WHERE t.id_usuario = :id_usuario
+                AND t.fecha = CURDATE()
+                AND t.estado = 'abierto'
+                ORDER BY m.nombre_maquina, mc.cara, c.nombre
+            ";
+            
+            $stmt = $this->conn->prepare($query);
+            $stmt->bindParam(":id_usuario", $id_usuario);
+            $stmt->execute();
+            
+            $lecturas = $stmt->fetchAll(PDO::FETCH_ASSOC);
+            error_log("📋 LECTURAS PARA CIERRE: " . count($lecturas) . " registros para usuario ID " . $id_usuario);
+            
+            return $lecturas;
+            
+        } catch (PDOException $e) {
+            error_log("❌ ERROR OBTENER LECTURAS CIERRE: " . $e->getMessage());
+            return [];
+        }
+    }
+    
+    // CORREGIDO: Obtener id_maquina_combustible
     private function obtenerMaquinaCombustible($id_maquina, $cara, $id_combustible) {
         try {
             $query = "SELECT id_maquina_combustible FROM maquina_combustibles 
@@ -242,14 +292,23 @@ class Turno {
         }
     }
     
-    // Diagnosticador: Ejecutar cálculos del turno
+    // CORREGIDO: Ejecutar cálculos del turno
     private function ejecutarCalculosTurno($id_turno, $id_usuario) {
         try {
-            $query = "CALL CalcularTotalesTurno(:id_turno, :id_usuario)";
-            $stmt = $this->conn->prepare($query);
-            $stmt->bindParam(":id_turno", $id_turno);
-            $stmt->bindParam(":id_usuario", $id_usuario);
-            $stmt->execute();
+            // 1. Calcular subtotales (por máquina, cara y combustible)
+            $this->calcularSubtotales($id_turno, $id_usuario);
+            
+            // 2. Calcular totales por máquina y combustible
+            $this->calcularTotalesMaquinaCombustible($id_turno, $id_usuario);
+            
+            // 3. Calcular totales por máquina
+            $this->calcularTotalesMaquina($id_turno, $id_usuario);
+            
+            // 4. Calcular totales por combustible
+            $this->calcularTotalesCombustible($id_turno, $id_usuario);
+            
+            // 5. Calcular totales generales
+            $this->calcularTotalesGenerales($id_turno, $id_usuario);
             
             error_log("📊 CÁLCULOS EJECUTADOS: Turno ID " . $id_turno);
             return true;
@@ -257,6 +316,239 @@ class Turno {
         } catch (PDOException $e) {
             error_log("❌ ERROR EJECUTAR CÁLCULOS: " . $e->getMessage());
             throw new Exception("Error en cálculos automáticos");
+        }
+    }
+    
+    // NUEVO: Calcular subtotales
+    private function calcularSubtotales($id_turno, $id_usuario) {
+        try {
+            // Calcular subtotales en galones
+            $query_galones = "
+                INSERT INTO subtotales_galones (id_turno, id_maquina_combustible, consumo_galones, id_usuario_calculo)
+                SELECT 
+                    lag.id_turno,
+                    lag.id_maquina_combustible,
+                    (lcg.lectura_galones - lag.lectura_galones) as consumo_galones,
+                    :id_usuario
+                FROM lecturas_apertura_galones lag
+                JOIN lecturas_cierre_galones lcg ON lag.id_turno = lcg.id_turno 
+                    AND lag.id_maquina_combustible = lcg.id_maquina_combustible
+                WHERE lag.id_turno = :id_turno
+            ";
+            
+            $stmt_galones = $this->conn->prepare($query_galones);
+            $stmt_galones->bindParam(":id_turno", $id_turno);
+            $stmt_galones->bindParam(":id_usuario", $id_usuario);
+            $stmt_galones->execute();
+            
+            // Calcular subtotales en soles
+            $query_soles = "
+                INSERT INTO subtotales_soles (id_turno, id_maquina_combustible, consumo_soles, id_usuario_calculo)
+                SELECT 
+                    las.id_turno,
+                    las.id_maquina_combustible,
+                    (lcs.lectura_soles - las.lectura_soles) as consumo_soles,
+                    :id_usuario
+                FROM lecturas_apertura_soles las
+                JOIN lecturas_cierre_soles lcs ON las.id_turno = lcs.id_turno 
+                    AND las.id_maquina_combustible = lcs.id_maquina_combustible
+                WHERE las.id_turno = :id_turno
+            ";
+            
+            $stmt_soles = $this->conn->prepare($query_soles);
+            $stmt_soles->bindParam(":id_turno", $id_turno);
+            $stmt_soles->bindParam(":id_usuario", $id_usuario);
+            $stmt_soles->execute();
+            
+            error_log("📈 SUBTOTALES CALCULADOS: Turno ID " . $id_turno);
+            
+        } catch (PDOException $e) {
+            error_log("❌ ERROR CALCULAR SUBTOTALES: " . $e->getMessage());
+            throw new Exception("Error al calcular subtotales");
+        }
+    }
+    
+    // NUEVO: Calcular totales por máquina y combustible
+    private function calcularTotalesMaquinaCombustible($id_turno, $id_usuario) {
+        try {
+            $query = "
+                INSERT INTO totales_maquina_combustible 
+                (id_turno, id_maquina, id_combustible, total_galones, total_soles_maquina, total_soles_convertido, id_usuario_calculo)
+                SELECT 
+                    sg.id_turno,
+                    mc.id_maquina,
+                    mc.id_combustible,
+                    SUM(sg.consumo_galones) as total_galones,
+                    SUM(ss.consumo_soles) as total_soles_maquina,
+                    SUM(sg.consumo_galones * c.precio_actual) as total_soles_convertido,
+                    :id_usuario
+                FROM subtotales_galones sg
+                JOIN subtotales_soles ss ON sg.id_turno = ss.id_turno 
+                    AND sg.id_maquina_combustible = ss.id_maquina_combustible
+                JOIN maquina_combustibles mc ON sg.id_maquina_combustible = mc.id_maquina_combustible
+                JOIN combustibles c ON mc.id_combustible = c.id_combustible
+                WHERE sg.id_turno = :id_turno
+                GROUP BY sg.id_turno, mc.id_maquina, mc.id_combustible
+            ";
+            
+            $stmt = $this->conn->prepare($query);
+            $stmt->bindParam(":id_turno", $id_turno);
+            $stmt->bindParam(":id_usuario", $id_usuario);
+            $stmt->execute();
+            
+            error_log("🏭 TOTALES MAQUINA-COMBUSTIBLE CALCULADOS: Turno ID " . $id_turno);
+            
+        } catch (PDOException $e) {
+            error_log("❌ ERROR CALCULAR TOTALES MAQUINA-COMBUSTIBLE: " . $e->getMessage());
+            throw new Exception("Error al calcular totales por máquina y combustible");
+        }
+    }
+    
+    // NUEVO: Calcular totales por máquina
+    private function calcularTotalesMaquina($id_turno, $id_usuario) {
+        try {
+            $query = "
+                INSERT INTO totales_maquina 
+                (id_turno, id_maquina, total_galones, total_soles_maquina, total_soles_convertido, id_usuario_calculo)
+                SELECT 
+                    id_turno,
+                    id_maquina,
+                    SUM(total_galones) as total_galones,
+                    SUM(total_soles_maquina) as total_soles_maquina,
+                    SUM(total_soles_convertido) as total_soles_convertido,
+                    :id_usuario
+                FROM totales_maquina_combustible
+                WHERE id_turno = :id_turno
+                GROUP BY id_turno, id_maquina
+            ";
+            
+            $stmt = $this->conn->prepare($query);
+            $stmt->bindParam(":id_turno", $id_turno);
+            $stmt->bindParam(":id_usuario", $id_usuario);
+            $stmt->execute();
+            
+            error_log("🏭 TOTALES MAQUINA CALCULADOS: Turno ID " . $id_turno);
+            
+        } catch (PDOException $e) {
+            error_log("❌ ERROR CALCULAR TOTALES MAQUINA: " . $e->getMessage());
+            throw new Exception("Error al calcular totales por máquina");
+        }
+    }
+    
+    // NUEVO: Calcular totales por combustible
+    private function calcularTotalesCombustible($id_turno, $id_usuario) {
+        try {
+            $query = "
+                INSERT INTO totales_combustible 
+                (id_turno, id_combustible, total_galones, total_soles_maquina, total_soles_convertido, id_usuario_calculo)
+                SELECT 
+                    id_turno,
+                    id_combustible,
+                    SUM(total_galones) as total_galones,
+                    SUM(total_soles_maquina) as total_soles_maquina,
+                    SUM(total_soles_convertido) as total_soles_convertido,
+                    :id_usuario
+                FROM totales_maquina_combustible
+                WHERE id_turno = :id_turno
+                GROUP BY id_turno, id_combustible
+            ";
+            
+            $stmt = $this->conn->prepare($query);
+            $stmt->bindParam(":id_turno", $id_turno);
+            $stmt->bindParam(":id_usuario", $id_usuario);
+            $stmt->execute();
+            
+            error_log("⛽ TOTALES COMBUSTIBLE CALCULADOS: Turno ID " . $id_turno);
+            
+        } catch (PDOException $e) {
+            error_log("❌ ERROR CALCULAR TOTALES COMBUSTIBLE: " . $e->getMessage());
+            throw new Exception("Error al calcular totales por combustible");
+        }
+    }
+    
+    // NUEVO: Calcular totales generales
+    private function calcularTotalesGenerales($id_turno, $id_usuario) {
+        try {
+            $query = "
+                INSERT INTO totales_generales 
+                (id_turno, total_galones_general, total_soles_maquina_general, total_soles_convertido_general, id_usuario_calculo)
+                SELECT 
+                    id_turno,
+                    SUM(total_galones) as total_galones_general,
+                    SUM(total_soles_maquina) as total_soles_maquina_general,
+                    SUM(total_soles_convertido) as total_soles_convertido_general,
+                    :id_usuario
+                FROM totales_maquina
+                WHERE id_turno = :id_turno
+            ";
+            
+            $stmt = $this->conn->prepare($query);
+            $stmt->bindParam(":id_turno", $id_turno);
+            $stmt->bindParam(":id_usuario", $id_usuario);
+            $stmt->execute();
+            
+            error_log("📊 TOTALES GENERALES CALCULADOS: Turno ID " . $id_turno);
+            
+        } catch (PDOException $e) {
+            error_log("❌ ERROR CALCULAR TOTALES GENERALES: " . $e->getMessage());
+            throw new Exception("Error al calcular totales generales");
+        }
+    }
+    
+    // NUEVO: Generar reporte del turno
+    private function generarReporteTurno($id_turno, $datos_cierre) {
+        try {
+            // Obtener totales generales
+            $query_totales = "SELECT * FROM totales_generales WHERE id_turno = :id_turno";
+            $stmt_totales = $this->conn->prepare($query_totales);
+            $stmt_totales->bindParam(":id_turno", $id_turno);
+            $stmt_totales->execute();
+            $totales = $stmt_totales->fetch(PDO::FETCH_ASSOC);
+            
+            if (!$totales) {
+                throw new Exception("No se encontraron totales para el turno");
+            }
+            
+            // Obtener total caja
+            $query_caja = "SELECT total_caja FROM caja_turno WHERE id_turno = :id_turno";
+            $stmt_caja = $this->conn->prepare($query_caja);
+            $stmt_caja->bindParam(":id_turno", $id_turno);
+            $stmt_caja->execute();
+            $caja = $stmt_caja->fetch(PDO::FETCH_ASSOC);
+            
+            // Calcular diferencias
+            $diferencia_maquina = $totales['total_soles_maquina_general'] - $caja['total_caja'];
+            $diferencia_convertido = $totales['total_soles_convertido_general'] - $caja['total_caja'];
+            
+            // Insertar reporte
+            $query_reporte = "
+                INSERT INTO reportes_turno 
+                (id_turno, total_soles_maquinas, total_soles_convertidos, total_caja_declarado, 
+                 diferencia_soles_maquina, diferencia_soles_convertido, observaciones, id_usuario_generacion)
+                VALUES 
+                (:id_turno, :total_soles_maquinas, :total_soles_convertidos, :total_caja_declarado,
+                 :diferencia_soles_maquina, :diferencia_soles_convertido, :observaciones, :id_usuario)
+            ";
+            
+            $stmt_reporte = $this->conn->prepare($query_reporte);
+            $stmt_reporte->bindParam(":id_turno", $id_turno);
+            $stmt_reporte->bindParam(":total_soles_maquinas", $totales['total_soles_maquina_general']);
+            $stmt_reporte->bindParam(":total_soles_convertidos", $totales['total_soles_convertido_general']);
+            $stmt_reporte->bindParam(":total_caja_declarado", $caja['total_caja']);
+            $stmt_reporte->bindParam(":diferencia_soles_maquina", $diferencia_maquina);
+            $stmt_reporte->bindParam(":diferencia_soles_convertido", $diferencia_convertido);
+            $stmt_reporte->bindParam(":observaciones", $datos_cierre['observaciones']);
+            $stmt_reporte->bindParam(":id_usuario", $datos_cierre['id_usuario']);
+            
+            if (!$stmt_reporte->execute()) {
+                throw new Exception("Error al generar reporte del turno");
+            }
+            
+            error_log("📄 REPORTE TURNO GENERADO: ID " . $id_turno);
+            
+        } catch (PDOException $e) {
+            error_log("❌ ERROR GENERAR REPORTE TURNO: " . $e->getMessage());
+            throw new Exception("Error al generar reporte del turno");
         }
     }
 }

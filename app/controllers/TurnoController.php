@@ -145,11 +145,13 @@ if (isset($_POST['turno_action'])) {
     // Agregar ID de usuario a los datos (CORREGIDO: usar id_usuario)
     $_POST['id_usuario'] = $user['id'];
     
+// En la parte del AJAX handler, agregar el caso para cerrar_turno:
     switch ($_POST['turno_action']) {
         case 'abrir_turno':
             $response = $turnoController->abrirTurno($_POST);
             break;
         case 'cerrar_turno':
+            // CORREGIDO: Agregar método cerrarTurno
             $response = $turnoController->cerrarTurno($_POST);
             break;
         case 'estado_turno':
@@ -158,10 +160,6 @@ if (isset($_POST['turno_action'])) {
         default:
             error_log("❌ ACCIÓN TURNO DESCONOCIDA: " . $_POST['turno_action']);
             $response = ['success' => false, 'message' => 'Acción no válida'];
+        }
     }
-    
-    header('Content-Type: application/json');
-    echo json_encode($response);
-    exit;
-}
 ?>

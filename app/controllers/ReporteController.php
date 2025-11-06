@@ -19,7 +19,7 @@ class ReporteController {
         $this->combustible = new Combustible($this->db);
     }
     
-    // Diagnosticador: Generar reporte por rango de fechas
+    // CORREGIDO: Generar reporte por rango de fechas con nueva estructura
     public function generarReporteFechas($fecha_inicio, $fecha_fin, $tipo_reporte = 'diario') {
         try {
             error_log("📅 GENERANDO REPORTE POR FECHAS: " . $fecha_inicio . " a " . $fecha_fin . " - Tipo: " . $tipo_reporte);
@@ -47,6 +47,9 @@ class ReporteController {
                 case 'combustible':
                     $reportes = $this->generarReporteCombustibleRango($fecha_inicio, $fecha_fin);
                     break;
+                case 'turnos':
+                    $reportes = $this->generarReporteTurnosRango($fecha_inicio, $fecha_fin);
+                    break;
                 default:
                     error_log("❌ TIPO REPORTE DESCONOCIDO: " . $tipo_reporte);
                     return ['success' => false, 'message' => 'Tipo de reporte no válido'];
@@ -68,27 +71,33 @@ class ReporteController {
         }
     }
     
-    // Diagnosticador: Generar reporte diario por rango
+    // CORREGIDO: Generar reporte diario por rango con nueva estructura
     private function generarReporteDiarioRango($fecha_inicio, $fecha_fin) {
         try {
             $query = "
                 SELECT 
-                    rc.fecha,
-                    rc.turno,
+                    t.fecha,
+                    t.turno,
                     u.nombre_user,
-                    rc.total_efectivo,
-                    rc.total_yape,
-                    rc.total_general,
-                    tg.total_galones,
-                    tg.total_transformado,
-                    (tg.total_transformado - rc.total_general) as diferencia,
-                    rc.observaciones
-                FROM resumen_caja_diaria rc
-                JOIN usuario u ON rc.id_user = u.id_user
-                LEFT JOIN total_galones tg ON rc.fecha = tg.fecha
-                WHERE rc.fecha BETWEEN :fecha_inicio AND :fecha_fin
-                ORDER BY rc.fecha DESC, 
-                         CASE rc.turno 
+                    u.apellido,
+                    ct.efectivo,
+                    ct.yape,
+                    ct.total_caja,
+                    tg.total_galones_general,
+                    tg.total_soles_maquina_general,
+                    tg.total_soles_convertido_general,
+                    (tg.total_soles_maquina_general - ct.total_caja) as diferencia_maquina,
+                    (tg.total_soles_convertido_general - ct.total_caja) as diferencia_convertido,
+                    rt.observaciones
+                FROM turnos t
+                JOIN usuarios u ON t.id_usuario = u.id_usuario
+                LEFT JOIN caja_turno ct ON t.id_turno = ct.id_turno
+                LEFT JOIN totales_generales tg ON t.id_turno = tg.id_turno
+                LEFT JOIN reportes_turno rt ON t.id_turno = rt.id_turno
+                WHERE t.fecha BETWEEN :fecha_inicio AND :fecha_fin
+                AND t.estado = 'cerrado'
+                ORDER BY t.fecha DESC, 
+                         CASE t.turno 
                              WHEN 'mañana' THEN 1 
                              WHEN 'tarde' THEN 2 
                              WHEN 'noche' THEN 3 
@@ -108,23 +117,27 @@ class ReporteController {
         }
     }
     
-    // Diagnosticador: Generar reporte por usuario
+    // CORREGIDO: Generar reporte por usuario con nueva estructura
     private function generarReporteUsuarioRango($fecha_inicio, $fecha_fin) {
         try {
             $query = "
                 SELECT 
                     u.nombre_user,
-                    COUNT(rc.id_resumen) as total_turnos,
-                    SUM(rc.total_efectivo) as total_efectivo,
-                    SUM(rc.total_yape) as total_yape,
-                    SUM(rc.total_general) as total_general,
-                    AVG(tg.total_transformado - rc.total_general) as promedio_diferencia
-                FROM resumen_caja_diaria rc
-                JOIN usuario u ON rc.id_user = u.id_user
-                LEFT JOIN total_galones tg ON rc.fecha = tg.fecha
-                WHERE rc.fecha BETWEEN :fecha_inicio AND :fecha_fin
-                GROUP BY u.id_user, u.nombre_user
-                ORDER BY total_general DESC
+                    u.apellido,
+                    COUNT(t.id_turno) as total_turnos,
+                    SUM(ct.efectivo) as total_efectivo,
+                    SUM(ct.yape) as total_yape,
+                    SUM(ct.total_caja) as total_caja,
+                    AVG(tg.total_soles_maquina_general - ct.total_caja) as promedio_diferencia_maquina,
+                    AVG(tg.total_soles_convertido_general - ct.total_caja) as promedio_diferencia_convertido
+                FROM turnos t
+                JOIN usuarios u ON t.id_usuario = u.id_usuario
+                LEFT JOIN caja_turno ct ON t.id_turno = ct.id_turno
+                LEFT JOIN totales_generales tg ON t.id_turno = tg.id_turno
+                WHERE t.fecha BETWEEN :fecha_inicio AND :fecha_fin
+                AND t.estado = 'cerrado'
+                GROUP BY u.id_usuario, u.nombre_user, u.apellido
+                ORDER BY total_caja DESC
             ";
             
             $stmt = $this->db->prepare($query);
@@ -140,22 +153,24 @@ class ReporteController {
         }
     }
     
-    // Diagnosticador: Generar reporte por combustible
+    // CORREGIDO: Generar reporte por combustible con nueva estructura
     private function generarReporteCombustibleRango($fecha_inicio, $fecha_fin) {
         try {
             $query = "
                 SELECT 
-                    c.combus_nombre,
-                    c.tipo as unidad,
-                    SUM(stg.sub_total_galones) as total_galones,
-                    SUM(stg.sub_total_transformado_soles) as total_soles,
-                    AVG(p.precio) as precio_promedio
-                FROM sub_total_galones stg
-                JOIN combustibles c ON stg.id_combustible = c.id_combustible
-                JOIN precio_combustible p ON c.id_precio = p.id_precio
-                WHERE stg.fecha BETWEEN :fecha_inicio AND :fecha_fin
-                GROUP BY c.id_combustible, c.combus_nombre, c.tipo
-                ORDER BY total_soles DESC
+                    c.nombre as combustible_nombre,
+                    c.tipo_medida as unidad,
+                    SUM(tc.total_galones) as total_galones,
+                    SUM(tc.total_soles_maquina) as total_soles_maquina,
+                    SUM(tc.total_soles_convertido) as total_soles_convertido,
+                    AVG(c.precio_actual) as precio_promedio
+                FROM totales_combustible tc
+                JOIN combustibles c ON tc.id_combustible = c.id_combustible
+                JOIN turnos t ON tc.id_turno = t.id_turno
+                WHERE t.fecha BETWEEN :fecha_inicio AND :fecha_fin
+                AND t.estado = 'cerrado'
+                GROUP BY c.id_combustible, c.nombre, c.tipo_medida
+                ORDER BY total_soles_maquina DESC
             ";
             
             $stmt = $this->db->prepare($query);
@@ -171,7 +186,148 @@ class ReporteController {
         }
     }
     
-    // Diagnosticador: Exportar reporte a CSV
+    // NUEVO: Generar reporte de turnos
+    private function generarReporteTurnosRango($fecha_inicio, $fecha_fin) {
+        try {
+            $query = "
+                SELECT 
+                    t.id_turno,
+                    t.fecha,
+                    t.turno,
+                    u.nombre_user,
+                    u.apellido,
+                    t.estado,
+                    t.fecha_apertura,
+                    t.fecha_cierre,
+                    ct.efectivo,
+                    ct.yape,
+                    ct.total_caja,
+                    tg.total_galones_general,
+                    tg.total_soles_maquina_general,
+                    rt.diferencia_soles_maquina,
+                    rt.diferencia_soles_convertido,
+                    t.observaciones
+                FROM turnos t
+                JOIN usuarios u ON t.id_usuario = u.id_usuario
+                LEFT JOIN caja_turno ct ON t.id_turno = ct.id_turno
+                LEFT JOIN totales_generales tg ON t.id_turno = tg.id_turno
+                LEFT JOIN reportes_turno rt ON t.id_turno = rt.id_turno
+                WHERE t.fecha BETWEEN :fecha_inicio AND :fecha_fin
+                ORDER BY t.fecha DESC, t.fecha_apertura DESC
+            ";
+            
+            $stmt = $this->db->prepare($query);
+            $stmt->bindParam(":fecha_inicio", $fecha_inicio);
+            $stmt->bindParam(":fecha_fin", $fecha_fin);
+            $stmt->execute();
+            
+            return $stmt->fetchAll(PDO::FETCH_ASSOC);
+            
+        } catch (Exception $e) {
+            error_log("❌ ERROR REPORTE TURNOS RANGO: " . $e->getMessage());
+            return [];
+        }
+    }
+    
+    // CORREGIDO: Obtener resumen ejecutivo con nueva estructura
+    public function obtenerResumenEjecutivo($fecha_inicio = null, $fecha_fin = null) {
+        try {
+            error_log("📈 SOLICITUD RESUMEN EJECUTIVO");
+            
+            if ($fecha_inicio === null) {
+                $fecha_inicio = date('Y-m-01'); // Primer día del mes
+            }
+            if ($fecha_fin === null) {
+                $fecha_fin = date('Y-m-d'); // Hoy
+            }
+            
+            $resumen = [];
+            
+            // Total de ventas
+            $query_ventas = "
+                SELECT 
+                    SUM(ct.efectivo) as total_efectivo,
+                    SUM(ct.yape) as total_yape,
+                    SUM(ct.total_caja) as total_caja
+                FROM caja_turno ct
+                JOIN turnos t ON ct.id_turno = t.id_turno
+                WHERE t.fecha BETWEEN :fecha_inicio AND :fecha_fin
+                AND t.estado = 'cerrado'
+            ";
+            
+            $stmt_ventas = $this->db->prepare($query_ventas);
+            $stmt_ventas->bindParam(":fecha_inicio", $fecha_inicio);
+            $stmt_ventas->bindParam(":fecha_fin", $fecha_fin);
+            $stmt_ventas->execute();
+            $resumen['ventas'] = $stmt_ventas->fetch(PDO::FETCH_ASSOC);
+            
+            // Total de combustibles vendidos
+            $query_combustibles = "
+                SELECT 
+                    SUM(tg.total_galones_general) as total_galones,
+                    SUM(tg.total_soles_convertido_general) as total_soles_convertido
+                FROM totales_generales tg
+                JOIN turnos t ON tg.id_turno = t.id_turno
+                WHERE t.fecha BETWEEN :fecha_inicio AND :fecha_fin
+                AND t.estado = 'cerrado'
+            ";
+            
+            $stmt_combustibles = $this->db->prepare($query_combustibles);
+            $stmt_combustibles->bindParam(":fecha_inicio", $fecha_inicio);
+            $stmt_combustibles->bindParam(":fecha_fin", $fecha_fin);
+            $stmt_combustibles->execute();
+            $resumen['combustibles'] = $stmt_combustibles->fetch(PDO::FETCH_ASSOC);
+            
+            // Promedio de diferencia
+            $query_diferencia = "
+                SELECT 
+                    AVG(rt.diferencia_soles_maquina) as promedio_diferencia_maquina,
+                    AVG(rt.diferencia_soles_convertido) as promedio_diferencia_convertido
+                FROM reportes_turno rt
+                JOIN turnos t ON rt.id_turno = t.id_turno
+                WHERE t.fecha BETWEEN :fecha_inicio AND :fecha_fin
+                AND t.estado = 'cerrado'
+            ";
+            
+            $stmt_diferencia = $this->db->prepare($query_diferencia);
+            $stmt_diferencia->bindParam(":fecha_inicio", $fecha_inicio);
+            $stmt_diferencia->bindParam(":fecha_fin", $fecha_fin);
+            $stmt_diferencia->execute();
+            $resumen['diferencia'] = $stmt_diferencia->fetch(PDO::FETCH_ASSOC);
+            
+            // Turnos por usuario
+            $query_turnos = "
+                SELECT 
+                    u.nombre_user,
+                    u.apellido,
+                    COUNT(t.id_turno) as total_turnos,
+                    SUM(ct.total_caja) as total_ventas
+                FROM turnos t
+                JOIN usuarios u ON t.id_usuario = u.id_usuario
+                LEFT JOIN caja_turno ct ON t.id_turno = ct.id_turno
+                WHERE t.fecha BETWEEN :fecha_inicio AND :fecha_fin
+                AND t.estado = 'cerrado'
+                GROUP BY u.id_usuario, u.nombre_user, u.apellido
+                ORDER BY total_ventas DESC
+            ";
+            
+            $stmt_turnos = $this->db->prepare($query_turnos);
+            $stmt_turnos->bindParam(":fecha_inicio", $fecha_inicio);
+            $stmt_turnos->bindParam(":fecha_fin", $fecha_fin);
+            $stmt_turnos->execute();
+            $resumen['turnos_usuarios'] = $stmt_turnos->fetchAll(PDO::FETCH_ASSOC);
+            
+            error_log("📊 RESUMEN EJECUTIVO GENERADO: Período " . $fecha_inicio . " a " . $fecha_fin);
+            
+            return ['success' => true, 'data' => $resumen];
+            
+        } catch (Exception $e) {
+            error_log("❌ ERROR RESUMEN EJECUTIVO: " . $e->getMessage());
+            return ['success' => false, 'message' => 'Error al generar resumen ejecutivo'];
+        }
+    }
+    
+    // Los métodos exportarCSV y exportarPDF se mantienen igual
     public function exportarCSV($datos, $nombre_archivo) {
         try {
             error_log("💾 SOLICITUD EXPORTAR CSV: " . $nombre_archivo);
@@ -201,7 +357,6 @@ class ReporteController {
         }
     }
     
-    // Diagnosticador: Exportar reporte a PDF
     public function exportarPDF($datos, $nombre_archivo, $tipo_reporte) {
         try {
             error_log("📄 SOLICITUD EXPORTAR PDF: " . $nombre_archivo . " - Tipo: " . $tipo_reporte);
@@ -247,98 +402,9 @@ class ReporteController {
             return ['success' => false, 'message' => 'Error al generar PDF'];
         }
     }
-    
-    // Diagnosticador: Obtener resumen ejecutivo
-    public function obtenerResumenEjecutivo($fecha_inicio = null, $fecha_fin = null) {
-        try {
-            error_log("📈 SOLICITUD RESUMEN EJECUTIVO");
-            
-            if ($fecha_inicio === null) {
-                $fecha_inicio = date('Y-m-01'); // Primer día del mes
-            }
-            if ($fecha_fin === null) {
-                $fecha_fin = date('Y-m-d'); // Hoy
-            }
-            
-            $resumen = [];
-            
-            // Total de ventas
-            $query_ventas = "
-                SELECT 
-                    SUM(total_efectivo) as total_efectivo,
-                    SUM(total_yape) as total_yape,
-                    SUM(total_general) as total_general
-                FROM resumen_caja_diaria
-                WHERE fecha BETWEEN :fecha_inicio AND :fecha_fin
-            ";
-            
-            $stmt_ventas = $this->db->prepare($query_ventas);
-            $stmt_ventas->bindParam(":fecha_inicio", $fecha_inicio);
-            $stmt_ventas->bindParam(":fecha_fin", $fecha_fin);
-            $stmt_ventas->execute();
-            $resumen['ventas'] = $stmt_ventas->fetch(PDO::FETCH_ASSOC);
-            
-            // Total de combustibles vendidos
-            $query_combustibles = "
-                SELECT 
-                    SUM(total_galones) as total_galones,
-                    SUM(total_transformado) as total_soles
-                FROM total_galones
-                WHERE fecha BETWEEN :fecha_inicio AND :fecha_fin
-            ";
-            
-            $stmt_combustibles = $this->db->prepare($query_combustibles);
-            $stmt_combustibles->bindParam(":fecha_inicio", $fecha_inicio);
-            $stmt_combustibles->bindParam(":fecha_fin", $fecha_fin);
-            $stmt_combustibles->execute();
-            $resumen['combustibles'] = $stmt_combustibles->fetch(PDO::FETCH_ASSOC);
-            
-            // Promedio de diferencia
-            $query_diferencia = "
-                SELECT 
-                    AVG(tg.total_transformado - rc.total_general) as promedio_diferencia
-                FROM resumen_caja_diaria rc
-                JOIN total_galones tg ON rc.fecha = tg.fecha
-                WHERE rc.fecha BETWEEN :fecha_inicio AND :fecha_fin
-            ";
-            
-            $stmt_diferencia = $this->db->prepare($query_diferencia);
-            $stmt_diferencia->bindParam(":fecha_inicio", $fecha_inicio);
-            $stmt_diferencia->bindParam(":fecha_fin", $fecha_fin);
-            $stmt_diferencia->execute();
-            $resumen['diferencia'] = $stmt_diferencia->fetch(PDO::FETCH_ASSOC);
-            
-            // Turnos por usuario
-            $query_turnos = "
-                SELECT 
-                    u.nombre_user,
-                    COUNT(rc.id_resumen) as total_turnos,
-                    SUM(rc.total_general) as total_ventas
-                FROM resumen_caja_diaria rc
-                JOIN usuario u ON rc.id_user = u.id_user
-                WHERE rc.fecha BETWEEN :fecha_inicio AND :fecha_fin
-                GROUP BY u.id_user, u.nombre_user
-                ORDER BY total_ventas DESC
-            ";
-            
-            $stmt_turnos = $this->db->prepare($query_turnos);
-            $stmt_turnos->bindParam(":fecha_inicio", $fecha_inicio);
-            $stmt_turnos->bindParam(":fecha_fin", $fecha_fin);
-            $stmt_turnos->execute();
-            $resumen['turnos_usuarios'] = $stmt_turnos->fetchAll(PDO::FETCH_ASSOC);
-            
-            error_log("📊 RESUMEN EJECUTIVO GENERADO: Período " . $fecha_inicio . " a " . $fecha_fin);
-            
-            return ['success' => true, 'data' => $resumen];
-            
-        } catch (Exception $e) {
-            error_log("❌ ERROR RESUMEN EJECUTIVO: " . $e->getMessage());
-            return ['success' => false, 'message' => 'Error al generar resumen ejecutivo'];
-        }
-    }
 }
 
-// Diagnosticador: Procesar solicitudes AJAX para reportes
+// CORREGIDO: Procesar solicitudes AJAX para reportes
 if (isset($_POST['reporte_action'])) {
     error_log("🔄 SOLICITUD REPORTE RECIBIDA: " . $_POST['reporte_action']);
     
